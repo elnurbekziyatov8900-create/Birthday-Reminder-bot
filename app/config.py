@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from datetime import datetime
@@ -145,17 +146,21 @@ class Settings(BaseSettings):
         if value is None:
             return None
 
-        if value == 0:
-            raise ValueError("TARGET_GROUP_ID 0 bo'lishi mumkin emas.")
-
-        if value > 0:
+        # TARGET_GROUP_ID faqat bazada guruh bo'lmaganda birinchi guruhni
+        # qo'shish uchun ishlatiladi. Noto'g'ri qiymat botni to'xtatib
+        # qo'ymasligi kerak: ogohlantirib, e'tiborsiz qoldiramiz.
+        if value >= 0:
             # Guruh/superguruh ID'lari doim manfiy bo'ladi. Superguruh ID'si
             # "-100" prefiksi bilan boshlanadi (masalan: -1001234567890).
-            raise ValueError(
-                "TARGET_GROUP_ID manfiy bo'lishi kerak. Superguruh uchun "
-                f"'-100' prefiksini qo'shing: -100{value}. To'g'ri ID'ni "
-                "guruh ichida /chatid komandasi orqali bilib oling."
+            hint = f" Superguruh bo'lsa: -100{value}." if value > 0 else ""
+            logging.getLogger(__name__).warning(
+                "TARGET_GROUP_ID=%s noto'g'ri (guruh ID manfiy bo'ladi) va "
+                "e'tiborsiz qoldirildi.%s To'g'ri ID'ni guruh ichida /chatid "
+                "orqali bilib oling yoki guruhni /setgroup bilan ulang.",
+                value,
+                hint,
             )
+            return None
 
         return value
 
