@@ -281,8 +281,15 @@ def make_greeting_caption(person: Person | PersonData, today: date) -> str:
         f"{gold_divider()}\n\n"
         f"{e('crown') if age >= RESPECT_AGE else e('glowing_star')} "
         f"{_display_name(person.full_name, age)} bugun "
-        f"<b>{age} yoshni</b> qarshi olmoqda! {e('partying_face')}"
+        f"<b>{age} yoshni</b> qarshi olmoqda! {e('partying_face')}\n"
+        f"{_birth_date_line(person.birth_date)}"
     )
+
+
+def _birth_date_line(birth_date: date) -> str:
+    """Masalan: «📆 Tug'ilgan sana: 30-noyabr, 2006-yil»."""
+
+    return f"{e('calendar')} Tug'ilgan sana: <b>{format_date_uz(birth_date)}-yil</b>"
 
 
 def make_greeting(
@@ -341,6 +348,7 @@ def make_greeting(
         "\n"
         f"{badge} {_display_name(person.full_name, age)} bugun "
         f"<b>{age} yoshni</b> qarshi olmoqda! {e('partying_face')}\n"
+        f"{_birth_date_line(person.birth_date)}\n"
         "\n"
         f"{e('sparkling_heart')} <b>Qalbimizdan chiqqan tilaklar:</b>\n"
         + quote(safe(wish))
