@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models import Person
-from app.ui import DIVIDER, e, hint, quote, safe
+from app.ui import DIVIDER, e, festive, hint, quote, safe
 
 
 settings = get_settings()
@@ -329,8 +329,9 @@ def make_greeting(
         )
 
     return (
-        f"{e('balloon')}{e('confetti')}{e('party')}{e('cake')}"
-        f"{e('party')}{e('confetti')}{e('balloon')}\n"
+        f"{festive('HAPPY')}\n"
+        f"{festive('BIRTHDAY!')}\n"
+        "\n"
         f"{e('fireworks')} <b>Bugun oilamizning quvonchli kuni!</b> "
         f"{e('fireworks')}\n"
         f"{_divider()}\n"

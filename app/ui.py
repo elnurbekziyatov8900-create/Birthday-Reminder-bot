@@ -101,6 +101,63 @@ EMOJI: dict[str, tuple[str, str]] = {
 }
 
 
+# ================================================================
+# ANIMATSIYALI HARFLAR (t.me/addemoji/FestiveFontEmoji)
+# ================================================================
+# Oltin shar ko'rinishidagi harflar. ID'lar getStickerSet("FestiveFontEmoji")
+# dan olingan: to'plamdagi 0–25-stikerlar A–Z, 36-stiker esa "!".
+# Fallback — to'plamning o'zi belgilagan oddiy emoji.
+
+FESTIVE_LETTERS: dict[str, tuple[str, str]] = {
+    "A": ("5350358953832230891", "🅰️"),
+    "B": ("5350383177447779958", "🅱️"),
+    "C": ("5350493021236375754", "🔠"),
+    "D": ("5350288357454787988", "🔠"),
+    "E": ("5350711613596903442", "🔠"),
+    "F": ("5350315334144372381", "🔠"),
+    "G": ("5350736528702187810", "🔠"),
+    "H": ("5350385913341947429", "🔠"),
+    "I": ("5350376442939059426", "🔠"),
+    "J": ("5350692831704917998", "🔠"),
+    "K": ("5350665197885336470", "🔠"),
+    "L": ("5350733466390506878", "🔠"),
+    "M": ("5350303471444702927", "🔠"),
+    "N": ("5350695030728173619", "🔠"),
+    "O": ("5350832748854520730", "🔠"),
+    "P": ("5350487850095750308", "🔠"),
+    "Q": ("5350820241909755298", "🔠"),
+    "R": ("5350296165705329601", "🔠"),
+    "S": ("5350473255796879409", "🔠"),
+    "T": ("5350637834648693821", "🔠"),
+    "U": ("5359351545903197932", "🔠"),
+    "V": ("5359603230986744704", "🔠"),
+    "W": ("5359488997741569881", "🔠"),
+    "X": ("5359545326237659617", "🔠"),
+    "Y": ("5359325166214064048", "🔠"),
+    "Z": ("5359775308851456528", "🔠"),
+    "!": ("5397905998440573626", "❗️"),
+}
+
+
+def festive(text: str) -> str:
+    """Matnni animatsiyali oltin harflar bilan yozadi.
+
+    Probel so'zlar orasidagi bo'shliq bo'lib qoladi, ``\\n`` — yangi qator.
+    To'plamda yo'q belgilar o'zgarishsiz qoldiriladi.
+    """
+
+    parts = []
+
+    for char in text.upper():
+        if char in FESTIVE_LETTERS:
+            emoji_id, fallback = FESTIVE_LETTERS[char]
+            parts.append(f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>')
+        else:
+            parts.append(escape(char, quote=False))
+
+    return "".join(parts)
+
+
 def e(key: str) -> str:
     """Animatsiyali emoji uchun ``<tg-emoji>`` HTML tegini qaytaradi."""
 

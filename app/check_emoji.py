@@ -1,4 +1,4 @@
-"""app/ui.py dagi barcha animatsiyali emoji ID'larini Telegram orqali tekshiradi.
+"""app/ui.py dagi animatsiyali emoji va harf ID'larini Telegram orqali tekshiradi.
 
 Ishga tushirish:  python -m app.check_emoji
 """
@@ -8,14 +8,15 @@ import asyncio
 from aiogram import Bot
 
 from app.config import get_settings
-from app.ui import EMOJI
+from app.ui import EMOJI, FESTIVE_LETTERS
 
 
 async def main() -> None:
     settings = get_settings()
     bot = Bot(token=settings.bot_token)
 
-    ids = [emoji_id for emoji_id, _ in EMOJI.values()]
+    registry = {**EMOJI, **{f"letter_{k}": v for k, v in FESTIVE_LETTERS.items()}}
+    ids = [emoji_id for emoji_id, _ in registry.values()]
 
     try:
         found: dict[str, object] = {}
@@ -29,7 +30,7 @@ async def main() -> None:
 
         print(f"Tekshirilgan: {len(ids)} | Topilgan: {len(found)}\n")
 
-        for key, (emoji_id, fallback) in EMOJI.items():
+        for key, (emoji_id, fallback) in registry.items():
             sticker = found.get(emoji_id)
 
             if sticker is None:
