@@ -228,6 +228,58 @@ async def _call(coro_factory, chat_id: int):
 
 
 # ================================================================
+# GURUHLARGA XABAR TARQATISH (reklama / e'lon)
+# ================================================================
+
+BROADCAST_DELAY_SECONDS = 0.1
+
+
+@dataclass(slots=True)
+class BroadcastResult:
+    sent: list[str] = field(default_factory=list)
+    failed: list[tuple[str, str]] = field(default_factory=list)
+
+
+async def broadcast_copy(
+    bot: Bot,
+    from_chat_id: int,
+    message_id: int,
+    groups: list[GroupTarget],
+) -> BroadcastResult:
+    """Admin yuborgan xabarni guruhlarga nusxa sifatida yuboradi.
+
+    ``copy_message`` matn formatlashi, animatsiyali emojilar, surat/video
+    va tugmalarni saqlaydi, lekin "Forwarded from" belgisini qo'ymaydi.
+    """
+
+    result = BroadcastResult()
+
+    for group in groups:
+        try:
+            await _call(
+                lambda cid: bot.copy_message(
+                    chat_id=cid,
+                    from_chat_id=from_chat_id,
+                    message_id=message_id,
+                ),
+                group.chat_id,
+            )
+            result.sent.append(group.title)
+
+        except Exception as error:  # noqa: BLE001 - bitta guruh xatosi qolganini to'xtatmasin
+            result.failed.append((group.title, str(error)[:200]))
+            logger.warning(
+                "E'lon yuborilmadi: chat_id=%s, error=%s",
+                group.chat_id,
+                error,
+            )
+
+        await asyncio.sleep(BROADCAST_DELAY_SECONDS)
+
+    return result
+
+
+# ================================================================
 # TABRIK YUBORISH
 # ================================================================
 

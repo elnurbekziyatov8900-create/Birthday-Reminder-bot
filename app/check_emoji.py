@@ -8,14 +8,18 @@ import asyncio
 from aiogram import Bot
 
 from app.config import get_settings
-from app.ui import EMOJI, FESTIVE_LETTERS
+from app.ui import EMOJI, FESTIVE_LETTERS, GOLD
 
 
 async def main() -> None:
     settings = get_settings()
     bot = Bot(token=settings.bot_token)
 
-    registry = {**EMOJI, **{f"letter_{k}": v for k, v in FESTIVE_LETTERS.items()}}
+    registry = {
+        **EMOJI,
+        **{f"letter_{k}": v for k, v in FESTIVE_LETTERS.items()},
+        **{f"gold_{k}": v for k, v in GOLD.items()},
+    }
     ids = [emoji_id for emoji_id, _ in registry.values()]
 
     try:

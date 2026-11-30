@@ -139,6 +139,32 @@ FESTIVE_LETTERS: dict[str, tuple[str, str]] = {
 }
 
 
+# Shu to'plamdagi oltin shar ko'rinishidagi bezak belgilari.
+GOLD: dict[str, tuple[str, str]] = {
+    "dash": ("5397941251532139203", "➖"),
+    "star": ("5190576425140235663", "⭐️"),
+    "heart": ("5398070461328271804", "❤️"),
+    "sun": ("5190470073160053985", "☀️"),
+    "note": ("5190450664202842179", "🎵"),
+    "bolt": ("5190687346965621183", "⚡️"),
+    "check": ("5190782321577441092", "✔️"),
+}
+
+
+def gold(key: str) -> str:
+    """Oltin shar ko'rinishidagi animatsiyali bezak."""
+
+    emoji_id, fallback = GOLD[key]
+    return f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>'
+
+
+def gold_divider() -> str:
+    """Oltin sharlardan yasalgan ajratuvchi chiziq: ⭐➖➖➖❤️➖➖➖⭐"""
+
+    dashes = gold("dash") * 3
+    return f"{gold('star')}{dashes}{gold('heart')}{dashes}{gold('star')}"
+
+
 def festive(text: str) -> str:
     """Matnni animatsiyali oltin harflar bilan yozadi.
 

@@ -21,6 +21,7 @@ ADMIN_COMMANDS = [
     BotCommand(command="upcoming", description="🔔 Keyingi 30 kun"),
     BotCommand(command="add", description="➕ Yangi inson qo'shish"),
     BotCommand(command="groups", description="👨‍👩‍👧‍👦 Ulangan guruhlar"),
+    BotCommand(command="broadcast", description="📣 Guruhlarga e'lon yuborish"),
     BotCommand(command="status", description="📊 Tizim holati"),
     BotCommand(command="help", description="📝 To'liq qo'llanma"),
     BotCommand(command="cancel", description="↩️ Amalni bekor qilish"),

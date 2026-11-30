@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models import Person
-from app.ui import DIVIDER, e, festive, hint, quote, safe
+from app.ui import DIVIDER, e, festive, gold, gold_divider, hint, quote, safe
 
 
 settings = get_settings()
@@ -260,8 +260,15 @@ def _poems_for(age: int, person_id: int, year: int) -> list[tuple[str, ...]]:
     return poems
 
 
-def _divider() -> str:
-    return f"{e('sparkles')} ┈┈┈┈┈┈┈┈┈┈┈┈┈┈ {e('sparkles')}"
+def _header() -> str:
+    """Tabrik boshi: oltin harflar va bayram qatori."""
+
+    return (
+        f"{festive('HAPPY')}\n"
+        f"{festive('BIRTHDAY!')}\n"
+        "\n"
+        f"{gold('star')} <b>Bugun oilamizning quvonchli kuni!</b> {gold('star')}"
+    )
 
 
 def make_greeting_caption(person: Person | PersonData, today: date) -> str:
@@ -270,8 +277,8 @@ def make_greeting_caption(person: Person | PersonData, today: date) -> str:
     age = turning_age(person.birth_date, today)
 
     return (
-        f"{e('fireworks')} <b>Bugun oilamizning quvonchli kuni!</b> "
-        f"{e('fireworks')}\n\n"
+        f"{_header()}\n"
+        f"{gold_divider()}\n\n"
         f"{e('crown') if age >= RESPECT_AGE else e('glowing_star')} "
         f"{_display_name(person.full_name, age)} bugun "
         f"<b>{age} yoshni</b> qarshi olmoqda! {e('partying_face')}"
@@ -329,12 +336,8 @@ def make_greeting(
         )
 
     return (
-        f"{festive('HAPPY')}\n"
-        f"{festive('BIRTHDAY!')}\n"
-        "\n"
-        f"{e('fireworks')} <b>Bugun oilamizning quvonchli kuni!</b> "
-        f"{e('fireworks')}\n"
-        f"{_divider()}\n"
+        f"{_header()}\n"
+        f"{gold_divider()}\n"
         "\n"
         f"{badge} {_display_name(person.full_name, age)} bugun "
         f"<b>{age} yoshni</b> qarshi olmoqda! {e('partying_face')}\n"
@@ -343,9 +346,9 @@ def make_greeting(
         + quote(safe(wish))
         + "\n\n"
         + poem_section
-        + f"{_divider()}\n"
+        + f"{gold_divider()}\n"
         f"{e('gift')} <b>{closing}</b> {e('cake')}\n"
-        f"{e('heart_hands')} {hint(signature)} {e('heart')}"
+        f"{e('heart_hands')} {hint(signature)} {gold('heart')}"
     )
 
 

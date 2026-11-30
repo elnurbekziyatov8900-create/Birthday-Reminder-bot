@@ -22,6 +22,8 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.database import SessionLocal
 from app.messaging import (
+    broadcast_copy,
+    get_active_groups,
     migrate_group_chat_id,
     send_birthday_greeting,
     split_html_text,
@@ -70,6 +72,14 @@ class EditStates(StatesGroup):
 class MediaStates(StatesGroup):
     waiting_photo = State()
     waiting_audio = State()
+
+
+class BroadcastStates(StatesGroup):
+    waiting_message = State()
+    confirm = State()
+
+
+BROADCAST_CALLBACK_PREFIX = "bc:"
 
 
 # ================================================================
@@ -132,6 +142,11 @@ HELP_TEXT = card(
         "/setphoto ID — surat biriktirish\n"
         "/setmusic ID — musiqa biriktirish\n"
         "/testbirthday ID — test tabrigini yuborish"
+    ),
+    f"{e('megaphone')} <b>E'LONLAR</b>\n"
+    + quote(
+        "/broadcast — guruhlarga e'lon yoki reklama yuborish\n"
+        "(matn, surat, video — formatlash va animatsiyali emojilar bilan)"
     ),
     f"{e('robot')} <b>TIZIM</b>\n"
     + quote(
@@ -1446,6 +1461,228 @@ async def invalid_audio_input(message: Message) -> None:
     await message.answer(
         f"{e('warning')} Iltimos, audio yoki audio formatdagi hujjat yuboring.\n"
         f"{CANCEL_HINT}"
+    )
+
+
+# ================================================================
+# GURUHLARGA E'LON (REKLAMA) YUBORISH
+# ================================================================
+
+def _broadcast_keyboard(
+    total: int,
+    selected: GroupConfig | None,
+) -> InlineKeyboardMarkup:
+    buttons = [
+        [
+            InlineKeyboardButton(
+                text=f"📣 Barcha guruhlarga ({total})",
+                callback_data=f"{BROADCAST_CALLBACK_PREFIX}all",
+            )
+        ]
+    ]
+
+    if selected is not None and total > 1:
+        buttons.append(
+            [
+                InlineKeyboardButton(
+                    text=f"🎯 Faqat: {selected.title[:40]}",
+                    callback_data=f"{BROADCAST_CALLBACK_PREFIX}one",
+                )
+            ]
+        )
+
+    buttons.append(
+        [
+            InlineKeyboardButton(
+                text="❌ Bekor qilish",
+                callback_data=f"{BROADCAST_CALLBACK_PREFIX}cancel",
+            )
+        ]
+    )
+
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+@router.message(Command("broadcast", "elon"))
+async def broadcast_start(message: Message, state: FSMContext) -> None:
+    if not await require_admin(message):
+        return
+
+    async with SessionLocal() as session:
+        groups = await _active_groups(session)
+
+    if not groups:
+        await message.answer(
+            card(
+                title("megaphone", "Guruhlarga e'lon"),
+                f"{e('warning')} Hech qanday guruh ulanmagan.\n"
+                "Botni guruhga qo'shib, guruh ichida /setgroup yuboring.",
+            )
+        )
+        return
+
+    await state.set_state(BroadcastStates.waiting_message)
+    await message.answer(
+        card(
+            title("megaphone", "Guruhlarga e'lon yuborish"),
+            "E'lon yoki reklama xabarini shu yerga yuboring.\n"
+            + quote(
+                "Matn, surat, video, GIF, hujjat yoki audio bo'lishi mumkin. "
+                "Qalin/kursiv matn, havolalar va animatsiyali emojilar "
+                "guruhlarda ham xuddi shunday ko'rinadi."
+            ),
+            f"{e('people')} Ulangan guruhlar: <b>{len(groups)}</b>\n{CANCEL_HINT}",
+        )
+    )
+
+
+@router.message(BroadcastStates.waiting_message)
+async def broadcast_receive(message: Message, state: FSMContext, bot: Bot) -> None:
+    if not await require_admin(message):
+        return
+
+    if message.text and message.text.startswith("/"):
+        await message.answer(
+            f"{e('warning')} Guruhlarga yuboriladigan xabarni yuboring.\n"
+            f"{CANCEL_HINT}"
+        )
+        return
+
+    if message.media_group_id:
+        data = await state.get_data()
+
+        # Albomning har bir surati alohida keladi — ogohlantirish bir marta.
+        if data.get("album_warned") != message.media_group_id:
+            await state.update_data(album_warned=message.media_group_id)
+            await message.answer(
+                f"{e('warning')} Albom (bir nechta surat) qo'llab-quvvatlanmaydi.\n"
+                "Bitta surat yoki video yuboring.\n"
+                f"{CANCEL_HINT}"
+            )
+        return
+
+    # Ko'rinish: guruhlarda aynan shunday chiqadi.
+    try:
+        await bot.copy_message(
+            chat_id=message.chat.id,
+            from_chat_id=message.chat.id,
+            message_id=message.message_id,
+        )
+    except TelegramAPIError as error:
+        await message.answer(
+            f"{e('cross')} Bu turdagi xabarni yuborib bo'lmaydi.\n"
+            f"<code>{safe(str(error)[:300])}</code>\n"
+            "Boshqa xabar yuboring yoki /cancel."
+        )
+        return
+
+    async with SessionLocal() as session:
+        groups = await _active_groups(session)
+        selected = await _selected_group(session, message.from_user.id)
+
+    await state.update_data(
+        source_chat_id=message.chat.id,
+        source_message_id=message.message_id,
+    )
+    await state.set_state(BroadcastStates.confirm)
+
+    await message.answer(
+        card(
+            title("search", "Yuqorida — e'lonning ko'rinishi"),
+            f"{e('megaphone')} Qaysi guruhlarga yuboramiz?",
+        ),
+        reply_markup=_broadcast_keyboard(len(groups), selected),
+    )
+
+
+@router.callback_query(F.data.startswith(BROADCAST_CALLBACK_PREFIX))
+async def broadcast_confirm(
+    callback: CallbackQuery,
+    state: FSMContext,
+    bot: Bot,
+) -> None:
+    user_id = callback.from_user.id
+
+    if user_id not in settings.admin_ids or not await authorized(user_id):
+        await callback.answer("Ruxsat yo'q.", show_alert=True)
+        return
+
+    action = (callback.data or "").removeprefix(BROADCAST_CALLBACK_PREFIX)
+
+    if await state.get_state() != BroadcastStates.confirm.state:
+        await callback.answer(
+            "Bu e'lon eskirgan. Qaytadan: /broadcast",
+            show_alert=True,
+        )
+        return
+
+    data = await state.get_data()
+
+    # Holatni darhol tozalaymiz — tugma ikki marta bosilsa, e'lon
+    # guruhlarga ikki marta ketmasligi uchun.
+    await state.clear()
+
+    if callback.message is not None:
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except TelegramBadRequest:
+            pass
+
+    if action == "cancel":
+        await callback.answer("Bekor qilindi")
+
+        if callback.message is not None:
+            await callback.message.answer(f"{e('check')} E'lon bekor qilindi.")
+        return
+
+    async with SessionLocal() as session:
+        targets = await get_active_groups(session)
+
+        if action == "one":
+            selected = await _selected_group(session, user_id)
+            targets = [
+                target
+                for target in targets
+                if selected is not None and target.id == selected.id
+            ]
+
+    if not targets:
+        await callback.answer("Yuboriladigan guruh topilmadi.", show_alert=True)
+        return
+
+    await callback.answer("Yuborilmoqda...")
+
+    if callback.message is None:
+        return
+
+    await callback.message.answer(
+        f"{e('rocket')} <b>E'lon {len(targets)} ta guruhga yuborilmoqda...</b>"
+    )
+
+    result = await broadcast_copy(
+        bot,
+        data["source_chat_id"],
+        data["source_message_id"],
+        targets,
+    )
+
+    lines = [f"{e('check')} Yuborildi: <b>{len(result.sent)}</b> ta guruh"]
+
+    if result.failed:
+        lines.append(f"{e('cross')} Yuborilmadi: <b>{len(result.failed)}</b> ta guruh")
+        lines.append(
+            quote(
+                "\n".join(
+                    f"{safe(group_title)}: <code>{safe(error)}</code>"
+                    for group_title, error in result.failed
+                ),
+                expandable=True,
+            )
+        )
+
+    await _send_long_text(
+        callback.message,
+        card(title("megaphone", "E'lon natijasi"), "\n".join(lines)),
     )
 
 
